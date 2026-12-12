@@ -7,12 +7,26 @@ plugins {
 android {
     namespace 'mio.lock.kill.randomizer.demo'
 
+    compileSdkVersion "android-37.2"
+    buildToolsVersion = "37.0.0"
+
     defaultConfig {
         applicationId "mio.lock.kill.randomizer.demo"
         minSdk 26
         targetSdk 37
         versionCode 1
         versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+        }
+        debug {
+            minifyEnabled false
+            shrinkResources false
+        }
     }
 
     buildFeatures {

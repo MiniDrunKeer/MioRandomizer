@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="randomizer-demo/src/main/res/drawable/icon.png" width="110" alt="MioRandomizer">
+  <img src="icon.png" width="128" alt="MioRandomizer">
 </p>
 
 <h1 align="center">MioRandomizer</h1>
@@ -245,16 +245,38 @@ PackageNameValidator.validate(input)  // 返回 null 表示合法，否则返回
 
 环境：Android SDK 37、JDK 17、Gradle 9.5.1。
 
+调试包：
+
 ```sh
 ./gradlew :randomizer-demo:assembleDebug
 ```
 
-产物在 `randomizer-demo/build/outputs/apk/debug/randomizer-demo-debug.apk`。
+正式包：
+
+```sh
+./gradlew :randomizer-demo:assembleRelease
+```
+
+产物在 `randomizer-demo/build/outputs/apk/`。
+
+正式包默认未签名。如需可安装的 release 包，可用 Android 官方 testkey 签名：
+
+```sh
+$ANDROID_HOME/build-tools/37.0.0/zipalign -f -p 4 \
+  randomizer-demo-release-unsigned.apk aligned.apk
+
+$ANDROID_HOME/build-tools/37.0.0/apksigner sign \
+  --key testkey.pk8 --cert testkey.x509.pem \
+  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+  --out MioRandomizer-demo-release.apk aligned.apk
+```
+
+testkey 取自 AOSP `build/make/target/product/security/`，证书主体为 `CN=Android, O=Android`，属于公开通用测试密钥，不是私钥，不要用于需要保密的正式分发。
 
 如果 aapt2 报奇怪的语法错误，指定本机 aapt2：
 
 ```sh
-./gradlew :randomizer-demo:assembleDebug \
+./gradlew :randomizer-demo:assembleRelease \
   -Pandroid.aapt2FromMavenOverride=$ANDROID_HOME/build-tools/37.0.0/aapt2
 ```
 
