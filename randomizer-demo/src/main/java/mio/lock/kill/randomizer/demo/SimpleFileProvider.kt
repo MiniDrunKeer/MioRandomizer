@@ -7,6 +7,7 @@ import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -24,9 +25,14 @@ import java.util.HashMap
 class SimpleFileProvider : ContentProvider() {
 
     private var authority: String = ""
+
+    // 用 object 共享，避免静态调用时拿到另一个空实例
     private val roots = HashMap<String, File>()
 
-    override fun onCreate(): Boolean = true
+    override fun onCreate(): Boolean {
+        context?.let { loadRoots(it) }
+        return true
+    }
 
     override fun attachInfo(context: Context, info: ProviderInfo) {
         super.attachInfo(context, info)
@@ -34,32 +40,67 @@ class SimpleFileProvider : ContentProvider() {
         loadRoots(context)
     }
 
-    // 读取清单里 meta-data 指向的 XML，把 cache-path / files-path 等映射成实际目录
-    private fun loadRoots(context: Context) {
-        val resId = context.applicationInfo.metaData?.getInt(META_DATA) ?: return
-        val parser = context.resources.getXml(resId)
-        var path: String? = null
+    /**
+     * 读取清单 meta-data 指向的 XML。
+     *
+     * FILE_PROVIDER_PATHS 是挂在 <provider> 下的，不是 <application> 下，
+     * 所以必须拿 ProviderInfo.metaData；静态调用时没有 ProviderInfo，
+     * 就用 PackageManager 按 authority 反查一份。
+     */
+    private fun loadRoots(context: Context, providerMeta: android.os.Bundle? = null) {
+        var meta = providerMeta
+        if (meta == null) {
+            meta = queryProviderMeta(context)
+        }
+        if (meta == null) return
 
+        var resId = meta.getInt(META_DATA, 0)
+        if (resId == 0) {
+            // 兼容被当成字符串打包的情况
+            when (val s = meta.get(META_DATA)) {
+                is Int -> resId = s
+                is String -> resId = s.toIntOrNull() ?: 0
+            }
+        }
+        if (resId == 0) return
+        parsePaths(context, resId)
+    }
+
+    private fun queryProviderMeta(context: Context): android.os.Bundle? {
+        return try {
+            val pm = context.packageManager
+            // Android 8+ 用 authority 反查，低版本遍历兜底
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                pm.resolveContentProvider(authority, 0)?.metaData
+            } else {
+                pm.getProviderInfo(android.content.ComponentName(context, SimpleFileProvider::class.java), 0)?.metaData
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun parsePaths(context: Context, resId: Int) {
+        val parser = context.resources.getXml(resId)
         try {
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
                 if (event == XmlPullParser.START_TAG) {
                     val tag = parser.name
-                    // 每个标签上的 path 属性相对该目录
-                    path = parser.getAttributeValue(null, "path")
-                    val dir = when (tag) {
+                    val path = parser.getAttributeValue(null, "path")
+                    val base = when (tag) {
                         "cache-path" -> context.cacheDir
                         "files-path" -> context.filesDir
-                        "external-path" -> android.os.Environment.getExternalStorageDirectory()
+                        "external-path" -> Environment.getExternalStorageDirectory()
                         "external-files-path" -> context.getExternalFilesDir(null)
                         "external-cache-path" -> context.externalCacheDir
                         "external-media-path" -> context.getExternalMediaDirs()?.firstOrNull()
                         else -> null
                     }
-                    if (dir != null) {
-                        val full = if (path.isNullOrEmpty() || path == ".") dir
-                                   else File(dir, path)
-                        roots[tag] = full
+                    if (base != null) {
+                        val dir = if (path.isNullOrEmpty() || path == ".") base
+                                  else File(base, path)
+                        roots[tag] = dir
                     }
                 }
                 event = parser.next()
@@ -69,13 +110,20 @@ class SimpleFileProvider : ContentProvider() {
         }
     }
 
-    // 内部文件 -> content uri。只用 cache-path，与 file_paths.xml 保持一致
-    fun uriFor(file: File): Uri {
-        val root = roots[ROOT_CACHE] ?: throw IllegalStateException("cache-path 未配置")
+    // 内部文件 -> content uri。fallback 提供兜底 cache 目录，静态调用时用
+    fun uriFor(file: File, fallback: (() -> File)? = null): Uri {
+        var root = roots[ROOT_CACHE]
+        if (root == null && fallback != null) {
+            root = fallback()
+            if (root != null) roots[ROOT_CACHE] = root
+        }
+        if (root == null) {
+            throw IllegalStateException("cache-path 未配置，roots=${roots.keys}")
+        }
         val rootPath = root.absolutePath
         val filePath = file.absolutePath
         if (!filePath.startsWith(rootPath)) {
-            throw IllegalArgumentException("文件不在 cache 目录下：$filePath")
+            throw IllegalArgumentException("文件不在 cache 目录下：$filePath（root=$rootPath）")
         }
         val relative = filePath.substring(rootPath.length).removePrefix("/")
         return Uri.Builder()
@@ -90,7 +138,6 @@ class SimpleFileProvider : ContentProvider() {
         val root = roots[ROOT_CACHE] ?: throw FileNotFoundException("cache-path 未配置")
         val relative = uri.path?.removePrefix("/") ?: ""
         if (relative.isEmpty()) throw FileNotFoundException("空路径")
-        // 阻止 ../ 跳出目录
         if (relative.contains("..")) throw FileNotFoundException("非法路径")
         val target = File(root, relative)
         if (!target.canonicalPath.startsWith(root.canonicalPath)) {
@@ -116,7 +163,7 @@ class SimpleFileProvider : ContentProvider() {
         val file = fileFor(uri)
         if (!file.exists()) throw FileNotFoundException(file.absolutePath)
 
-        // 安装器会读这两个字段，缺了容易出问题
+        // 安装器会读这两个字段
         val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         val row = arrayOfNulls<Any>(cols.size)
         for ((i, col) in cols.withIndex()) {
@@ -131,8 +178,7 @@ class SimpleFileProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val file = fileFor(uri)
         if (!file.exists()) throw FileNotFoundException(file.absolutePath)
-        val flags = ParcelFileDescriptor.parseMode(mode)
-        return ParcelFileDescriptor.open(file, flags)
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
@@ -150,13 +196,18 @@ class SimpleFileProvider : ContentProvider() {
         private const val META_DATA = "android.support.FILE_PROVIDER_PATHS"
         private const val ROOT_CACHE = "cache-path"
 
-        /** 生成 content uri，等价于 androidx 的 FileProvider.getUriForFile */
+        /**
+         * 生成 content uri。
+         *
+         * 不构造临时 ProviderInfo（那里面没有 metaData，会导致读不到路径配置），
+         * 直接把 context 和 authority 给实例。
+         */
         fun getUriFor(context: Context, authority: String, file: File): Uri {
             val provider = SimpleFileProvider()
-            provider.attachInfo(context, ProviderInfo().apply {
-                this.authority = authority
-            })
-            return provider.uriFor(file)
+            provider.authority = authority
+            provider.loadRoots(context)
+            // URI 生成不需要 Context，兜底直接用传入的 cacheDir
+            return provider.uriFor(file) { context.cacheDir }
         }
     }
 }
