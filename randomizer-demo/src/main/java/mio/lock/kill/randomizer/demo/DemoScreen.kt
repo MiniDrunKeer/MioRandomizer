@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -151,7 +150,7 @@ fun DemoScreen() {
                 Button(
                     onClick = {
                         runCatching {
-                            val uri = FileProvider.getUriForFile(
+                            val uri = SimpleFileProvider.getUriFor(
                                 context,
                                 "${context.packageName}.files",
                                 r.apk

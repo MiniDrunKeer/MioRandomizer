@@ -1,3 +1,7 @@
+# Provider 由系统按清单名字实例化，不能被混淆或裁剪
+-keep class mio.lock.kill.randomizer.demo.SimpleFileProvider { *; }
+-keepclassmembers class mio.lock.kill.randomizer.demo.SimpleFileProvider { *; }
+
 # 库对外 API，使用方通过这里调用，不能被混淆
 -keep class mio.lock.kill.randomizer.Randomizer { *; }
 -keep class mio.lock.kill.randomizer.Randomizer$* { *; }
