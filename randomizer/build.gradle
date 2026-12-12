@@ -11,6 +11,10 @@ android {
         buildConfig true
     }
 
+    defaultConfig {
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
     // 离线环境没有 lint 工具 关掉避免编译失败
     lint {
         checkReleaseBuilds false

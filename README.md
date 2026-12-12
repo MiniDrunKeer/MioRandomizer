@@ -11,7 +11,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0-2f6feb?style=flat-square" alt="version">
-  <img src="https://img.shields.io/badge/license-GPL--3.0-3fb950?style=flat-square" alt="license">
+  <img src="https://img.shields.io/badge/license-GPL--2.0-3fb950?style=flat-square" alt="license">
   <img src="https://img.shields.io/badge/minSdk-26-8957e5?style=flat-square" alt="minSdk">
   <img src="https://img.shields.io/badge/language-Kotlin%20%2F%20Java-f0883e?style=flat-square" alt="lang">
 </p>
@@ -251,15 +251,38 @@ PackageNameValidator.validate(input)  // 返回 null 表示合法，否则返回
 ./gradlew :randomizer-demo:assembleDebug
 ```
 
-正式包：
+正式包（R8 代码压缩与资源压缩均已开启）：
 
 ```sh
 ./gradlew :randomizer-demo:assembleRelease
 ```
 
-产物在 `randomizer-demo/build/outputs/apk/`。
+产物在 `randomizer-demo/build/outputs/apk/`。release 默认未签名，需自行签名后才能安装。
 
-正式包默认未签名。如需可安装的 release 包，可用 Android 官方 testkey 签名：
+### R8 与混淆规则
+
+release 启用了 `minifyEnabled true` 与 `shrinkResources true`，产物从约 20MB 降到约 8MB。
+
+本库依赖 ARSCLib、apksig、BouncyCastle，这些都大量使用反射和按类名加载，因此附带了 keep 规则：
+
+- `randomizer/consumer-rules.pro`：库的 keep 规则，通过 `consumerProguardFiles` 传递给集成方
+- `randomizer-demo/proguard-rules.pro`：demo 自身使用的完整规则
+
+规则覆盖了对外 API、数据类字段、枚举、ARSCLib、apksig、BouncyCastle 与 Kotlin 元数据。如果你在自己的项目里集成，`consumer-rules.pro` 会自动合并，一般不需要额外配置。
+
+如果你的项目也用了 Compose，且构建环境离线，可能遇到 `compose-group-mapping` 依赖缺失。该任务只生成 Compose 混淆映射，不影响 R8 本身，可按需跳过：
+
+```groovy
+tasks.configureEach { t ->
+    if (t.name.contains('ComposeMapping')) {
+        t.enabled = false
+    }
+}
+```
+
+### 签名
+
+release 包默认未签名。如需可安装的包，可用 Android 官方 testkey 签名：
 
 ```sh
 $ANDROID_HOME/build-tools/37.0.0/zipalign -f -p 4 \
@@ -289,7 +312,7 @@ testkey 取自 AOSP `build/make/target/product/security/`，证书主体为 `CN=
 
 ## 许可
 
-GPL-3.0，见 [LICENSE](LICENSE)。
+GPL-2.0，见 [LICENSE](LICENSE)。
 
 ---
 

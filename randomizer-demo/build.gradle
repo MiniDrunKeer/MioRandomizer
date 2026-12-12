@@ -20,8 +20,10 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
-            shrinkResources false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                          'proguard-rules.pro'
         }
         debug {
             minifyEnabled false
@@ -53,6 +55,14 @@ android {
                 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'
             ]
         }
+    }
+}
+
+// Compose 混淆映射任务需要额外依赖，离线环境下整体跳过，不影响 R8 本身
+tasks.configureEach { t ->
+    def n = t.name
+    if (n.contains('ComposeMapping')) {
+        t.enabled = false
     }
 }
 
