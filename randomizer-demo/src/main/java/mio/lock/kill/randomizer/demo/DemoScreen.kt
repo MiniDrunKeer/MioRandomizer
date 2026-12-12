@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.core.content.FileProvider
 import mio.lock.kill.randomizer.Randomizer
 import java.io.File
 
@@ -150,7 +151,7 @@ fun DemoScreen() {
                 Button(
                     onClick = {
                         runCatching {
-                            val uri = SimpleFileProvider.getUriFor(
+                            val uri = FileProvider.getUriForFile(
                                 context,
                                 "${context.packageName}.files",
                                 r.apk
@@ -161,7 +162,10 @@ fun DemoScreen() {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             context.startActivity(intent)
-                        }.onFailure { status = "安装失败：${it.message}" }
+                        }.onFailure {
+                            android.util.Log.e("DemoInstall", "安装失败", it)
+                            status = "安装失败：${it.message}"
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {

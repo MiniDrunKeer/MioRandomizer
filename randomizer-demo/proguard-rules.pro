@@ -1,6 +1,19 @@
-# Provider 由系统按清单名字实例化，不能被混淆或裁剪
--keep class mio.lock.kill.randomizer.demo.SimpleFileProvider { *; }
--keepclassmembers class mio.lock.kill.randomizer.demo.SimpleFileProvider { *; }
+# FileProvider 由系统按清单类名实例化，内部靠反射解析路径配置，
+# 一旦被混淆，parsePathStrategy 返回的映射会错位，取属性时直接 SIGSEGV。
+-keep class androidx.core.content.FileProvider { *; }
+-keep class androidx.core.content.FileProvider$* { *; }
+
+# 关键：解析 file_paths.xml 时会调用 defineEntityReplacementText()，
+# R8 优化后拿到的是 XmlBlock$Parser，它明确不支持这个方法，
+# 抛 XmlPullParserException: defineEntityReplacementText() not supported。
+# 保住 android.util.Xml 和 org.xmlpull，让解析器走正常路径。
+-keep class android.util.Xml { *; }
+-keep class org.xmlpull.v1.** { *; }
+-dontwarn org.xmlpull.v1.**
+
+# 清单里通过 android:resource 引用的路径配置，静态分析看不到引用，别让资源压缩删掉
+-keep class **_FileProvider { *; }
+-dontwarn androidx.core.content.FileProvider
 
 # 库对外 API，使用方通过这里调用，不能被混淆
 -keep class mio.lock.kill.randomizer.Randomizer { *; }
