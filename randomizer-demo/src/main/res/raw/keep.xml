@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 告诉资源压缩不要删这个文件：清单里的 meta-data 是运行时按 ID 读取的，
+     静态分析看不到引用，shrinkResources 会误删。 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+           tools:keep="@xml/file_paths" />
