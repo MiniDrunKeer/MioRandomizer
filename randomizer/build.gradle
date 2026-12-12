@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'mio.lock.kill.randomizer'
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    // 离线环境没有 lint 工具 关掉避免编译失败
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+// 依赖版本跟 app 保持一致 复用同一份 gradle 缓存
+configurations.configureEach {
+    resolutionStrategy {
+        force 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
+        force 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
+        force 'androidx.lifecycle:lifecycle-runtime:2.11.0'
+        force 'androidx.lifecycle:lifecycle-common:2.11.0'
+        force 'androidx.lifecycle:lifecycle-viewmodel:2.11.0'
+        force 'androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.0'
+        force 'androidx.lifecycle:lifecycle-livedata-core:2.11.0'
+        force 'androidx.lifecycle:lifecycle-process:2.11.0'
+        force 'androidx.lifecycle:lifecycle-runtime-ktx:2.11.0'
+        force 'androidx.lifecycle:lifecycle-common-java8:2.11.0'
+        force 'androidx.core:core-ktx:1.18.0'
+        force 'androidx.core:core:1.18.0'
+        force 'androidx.savedstate:savedstate:1.5.0'
+        force 'androidx.savedstate:savedstate-compose:1.5.0'
+        force 'androidx.savedstate:savedstate-ktx:1.5.0'
+    }
+}
+
+dependencies {
+    implementation 'androidx.compose.material3:material3:1.5.0-alpha25'
+    implementation 'androidx.compose.ui:ui:1.10.0'
+    implementation 'androidx.compose.ui:ui-graphics:1.10.0'
+    implementation 'androidx.compose.foundation:foundation:1.10.0'
+    implementation 'androidx.compose.runtime:runtime:1.10.0'
+    implementation 'androidx.compose.material:material-icons-extended:1.7.8'
+    implementation 'androidx.activity:activity-compose:1.9.2'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
+
+    // APK 解析与签名
+    implementation 'io.github.reandroid:ARSCLib:1.4.0'
+    implementation 'com.android.tools.build:apksig:9.2.1'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.86'
+}
+

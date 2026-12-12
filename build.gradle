@@ -1,0 +1,25 @@
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+}
+
+subprojects {
+    plugins.withId("com.android.base") {
+        android {
+            compileSdkVersion "android-37.2"
+            buildToolsVersion = "37.0.0"
+            ndkVersion = "30.0.15729638"
+            defaultConfig {
+                minSdk = 26
+                targetSdk = 37
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+        }
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+}
